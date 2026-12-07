@@ -6,27 +6,37 @@ import re
 import time
 from collections import defaultdict
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 
 PAGE = """<!doctype html><html lang=en><meta charset=utf-8>
 <meta name=viewport content="width=device-width,initial-scale=1"><title>{title}</title>
 <style>
-:root{{color-scheme:light dark;--fg:#1d2330;--bg:#fafaf7;--mut:#5d6677;--acc:#0b7a5b;--card:#fff;--ln:#dfe2e8}}
-@media(prefers-color-scheme:dark){{:root{{--fg:#e6e9ef;--bg:#14171d;--mut:#98a1b3;--acc:#3ecf9f;--card:#1b1f27;--ln:#2b313c}}}}
+:root{{color-scheme:light;--fg:#202124;--bg:#fff;--mut:#70757a;--acc:#1a0dab;--grn:#006621;--card:#fff;--ln:#dfe1e5}}
 body{{margin:0;font:16px/1.5 system-ui,sans-serif;background:var(--bg);color:var(--fg)}}
 main{{max-width:46rem;margin:0 auto;padding:1.5rem 1rem}}
 .home{{margin-top:22vh;text-align:center}}
-h1{{font-size:3.2rem;margin:.2em 0;letter-spacing:-.03em;color:var(--acc)}}h1 a{{color:inherit;text-decoration:none}}
-form{{display:flex;gap:.5rem}}input[type=search]{{flex:1;padding:.7rem 1rem;font-size:1rem;border:1px solid var(--ln);
-border-radius:2rem;background:var(--card);color:var(--fg)}}button{{padding:.7rem 1.3rem;border:0;border-radius:2rem;
-background:var(--acc);color:#fff;font-size:1rem;cursor:pointer}}
+h1{{margin:.2em 0;font-weight:500;letter-spacing:-.04em;font-family:'Product Sans','Trebuchet MS',Verdana,sans-serif}}h1.big{{font-size:5.5rem}}h1.sm{{font-size:1.9rem;margin:0 0 .8rem}}h1 a{{text-decoration:none}}.home form{{flex-direction:column;align-items:center}}.home input[type=search]{{width:100%;max-width:34rem;flex:none;box-sizing:border-box}}.bar{{display:flex;justify-content:center;gap:.7rem;margin-top:1.4rem}}.bar button{{background:#f8f9fa;color:#3c4043;border:1px solid #f8f9fa;border-radius:4px;padding:.6rem 1rem;font-size:.9rem}}.bar button:hover{{border-color:#dadce0;box-shadow:0 1px 1px rgba(0,0,0,.1)}}
+form{{display:flex;gap:.5rem}}input[type=search]{{flex:1;padding:.8rem 1.3rem;font-size:1rem;border:1px solid var(--ln);
+border-radius:2rem;background:var(--card);color:var(--fg)}}input[type=search]:hover,input[type=search]:focus{{box-shadow:0 1px 6px rgba(32,33,36,.28);border-color:transparent;outline:0}}button{{padding:.7rem 1.3rem;border:0;border-radius:2rem;background:#1a73e8;color:#fff;font-size:1rem;cursor:pointer}}
 .r{{margin:1.4rem 0}}.r a.t{{font-size:1.15rem;color:var(--acc);text-decoration:none}}.r a.t:hover{{text-decoration:underline}}
-.u{{color:var(--mut);font-size:.85rem;word-break:break-all}}.s{{margin:.2rem 0 0}}mark{{background:#ffe27a55;color:inherit;border-radius:2px}}
-.m{{color:var(--mut);font-size:.9rem}}nav a{{margin-right:1rem;color:var(--acc)}}footer a{{color:var(--acc)}}table{{border-collapse:collapse;width:100%}}td,th{{text-align:left;padding:.3rem .6rem;border-bottom:1px solid var(--ln)}}.f input[type=url]{{flex:1;padding:.7rem 1rem;border:1px solid var(--ln);border-radius:2rem;background:var(--card);color:var(--fg)}}footer{{color:var(--mut);font-size:.8rem;margin-top:3rem}}
+.u{{color:var(--grn);font-size:.85rem;word-break:break-all}}.s{{margin:.2rem 0 0}}mark{{background:none;font-weight:700;color:inherit}}
+.m{{color:var(--mut);font-size:.9rem}}nav a{{margin-right:1rem;color:var(--acc)}}footer a{{color:var(--mut)}}table{{border-collapse:collapse;width:100%}}td,th{{text-align:left;padding:.3rem .6rem;border-bottom:1px solid var(--ln)}}.f input[type=url]{{flex:1;padding:.7rem 1rem;border:1px solid var(--ln);border-radius:2rem;background:var(--card);color:var(--fg)}}footer{{color:var(--mut);font-size:.8rem;margin-top:3rem}}
 </style><main class="{cls}">{body}<footer>Gargle · {npages} pages indexed · <a href=/status>Status</a> · <a href=/submit>Add a site</a></footer></main></html>"""
 
+COLORS = ["#4285f4", "#ea4335", "#fbbc05", "#4285f4", "#34a853", "#ea4335"]
+
+
+def logo(big=False):
+    letters = "".join('<span style="color:%s">%s</span>' % (c, ch) for c, ch in zip(COLORS, "Gargle"))
+    return '<h1 class="%s"><a href="/">%s</a></h1>' % ("big" if big else "sm", letters)
+
+
+HOME_BUTTONS = ("<div class=bar><button>Gargle Search</button>"
+                "<button formaction=/lucky>I'm Feeling Gurgly</button></div>")
 BOX = ('<form action=/search><input type=search name=q value="{q}" placeholder="Search the lab" '
        'autofocus aria-label=Search><button>Search</button></form>')
+BOX_HOME = ('<form action=/search><input type=search name=q placeholder="" autofocus aria-label=Search>'
+            + HOME_BUTTONS + '</form>')
 
 
 def mark(text, terms):
@@ -55,7 +65,7 @@ def make_handler(index, page_size=10, scope=None):
         server_version = "Gargle"
 
         def submit_form(self, msg):
-            return ('<h1 style="font-size:1.6rem"><a href="/">Gargle</a></h1><h2>Add a site</h2>'
+            return ('' + logo() + '<h2>Add a site</h2>'
                     "<p>Know a page Gargle is missing? Submit its address and it will be crawled soon.</p>"
                     '<form class=f method=post action=/submit><input type=url name=url required '
                     'placeholder="http://yoursite.beach/" aria-label="Page address"><button>Submit</button></form>'
@@ -108,7 +118,7 @@ def make_handler(index, page_size=10, scope=None):
                 page = 1
             host = qs.get("host", [None])[0]
             if u.path == "/":
-                return self.render("Gargle", "<h1>Gargle</h1>" + BOX.format(q=""), "home")
+                return self.render("Gargle", logo(True) + BOX_HOME, "home")
             if u.path == "/search":
                 total, res = index.search(q, page_size, (page - 1) * page_size, host)
                 items = "".join(
@@ -122,14 +132,20 @@ def make_handler(index, page_size=10, scope=None):
                     nav += '<a href="/search?q=%s&page=%d">← Prev</a>' % (html.escape(q, quote=True).replace(" ", "+"), page - 1)
                 if page * page_size < total:
                     nav += '<a href="/search?q=%s&page=%d">Next →</a>' % (html.escape(q, quote=True).replace(" ", "+"), page + 1)
-                return self.render(f"{q} – Gargle", '<h1 style="font-size:1.6rem"><a href="/">Gargle</a></h1>'
+                return self.render(f"{q} – Gargle", '' + logo() + ''
                                    + BOX.format(q=html.escape(q, quote=True))
                                    + f'<p class=m>{total} result{"s" if total != 1 else ""}</p>' + items + f"<nav>{nav}</nav>")
+            if u.path == "/lucky":
+                _, res = index.search(q, 1, 0, host)
+                self.send_response(302)
+                self.send_header("Location", res[0]["url"] if res else "/search?q=" + quote(q))
+                self.end_headers()
+                return
             if u.path == "/status":
                 st = index.stats()
                 rows = "".join("<tr><td>%s</td><td>%d</td></tr>" % (html.escape(h["host"]), h["pages"])
                                for h in st["hosts"]) or "<tr><td colspan=2>Nothing indexed yet.</td></tr>"
-                return self.render("Status – Gargle", '<h1 style="font-size:1.6rem"><a href="/">Gargle</a></h1>'
+                return self.render("Status – Gargle", '' + logo() + ''
                     "<h2>Crawler status</h2><p>Pages indexed: <b>%d</b> · Queued: <b>%d</b> · In progress: <b>%d</b> · Gave up: <b>%d</b></p>"
                     "<table><tr><th>Site</th><th>Pages</th></tr>%s</table>" % (st["pages"], st["queued"], st["busy"], st["dead"], rows))
             if u.path == "/submit":
