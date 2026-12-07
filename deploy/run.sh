@@ -9,4 +9,4 @@ for c in $GARGLE_DISCOVER; do args="$args --discover $c"; done
 [ "$GARGLE_INSECURE_TLS" = "1" ] && args="$args --insecure-tls"
 [ "$GARGLE_IGNORE_ROBOTS" = "1" ] && args="$args --ignore-robots"
 cd "${GARGLE_HOME:-/opt/gargle}"
-exec python3 -m gargle $args
+exec python3 -u -m gargle $args
