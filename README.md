@@ -1,7 +1,7 @@
 # Gargle
 
 A search engine for a sandboxed network: crawler + SQLite index + PageRank + web UI.
-Python stdlib only; no internet, CDNs or telemetry at runtime.
+This search relies on Python stdlib only.
 
 ## Install (Debian/Ubuntu VM or Proxmox LXC)
 
@@ -63,4 +63,4 @@ Other commands: `crawl`, `discover`, `serve`, `query`, `rank`, `stats`.
 ## Safety notes
 - Crawler scope is enforced on every fetch and every redirect. It honors robots.txt and `noindex`/`nofollow`.
 - Runs as an unprivileged user under a hardened systemd unit (read-only system, 768 MB cap). Output is HTML-escaped with a strict CSP.
-- No authentication: anyone who can reach it can search, see status and submit URLs. Keep it on the lab network.
+- Gargle runs without authentication: anyone who can reach it can search, see status and submit URLs. This is not intended for a production environment where exposure to the internet is expected.
