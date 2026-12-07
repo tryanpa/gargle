@@ -76,6 +76,9 @@ def make_handler(index, page_size=10, scope=None):
                 return self.headers["X-Forwarded-For"].split(",")[0].strip()
             return self.client_address[0]
 
+        def do_HEAD(self):
+            self.do_GET()
+
         def do_POST(self):
             if urlparse(self.path).path != "/submit":
                 return self.send(404, "not found", "text/plain")
@@ -102,7 +105,8 @@ def make_handler(index, page_size=10, scope=None):
             self.send_header("X-Content-Type-Options", "nosniff")
             self.send_header("Referrer-Policy", "no-referrer")
             self.end_headers()
-            self.wfile.write(b)
+            if self.command != "HEAD":
+                self.wfile.write(b)
 
         def render(self, title, body, cls=""):
             self.send(200, PAGE.format(title=html.escape(title), body=body, cls=cls,
