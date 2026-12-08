@@ -20,6 +20,7 @@ if [ ! -f /etc/gargle/gargle.conf ]; then
   cp "$here/deploy/gargle.conf" /etc/gargle/gargle.conf
   echo "Created /etc/gargle/gargle.conf -- edit it for your network."
 fi
+[ -f /etc/gargle/hosts.txt ] || printf '# One hostname or URL per line, e.g.\n# dinoisland.beach\n' > /etc/gargle/hosts.txt
 cp "$here/deploy/gargle.service" /etc/systemd/system/gargle.service
 systemctl daemon-reload
 systemctl enable gargle >/dev/null

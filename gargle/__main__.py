@@ -3,7 +3,7 @@ import threading
 import time
 from urllib.parse import urlparse
 
-from .crawler import Crawler, Scope, discover
+from .crawler import Crawler, Scope, discover, names_for, read_hosts_file
 from .index import Index
 from .server import serve
 
@@ -33,6 +33,7 @@ def main():
 
     r = sub.add_parser("run", help="daemon: crawl forever + re-crawl + serve the UI")
     r.add_argument("--seed", action="append", default=[])
+    r.add_argument("--hosts-file", help="file of hostnames/URLs to crawl (one per line); re-read every 5 minutes")
     r.add_argument("--discover", action="append", default=[], help="CIDR to scan for web servers (repeatable)")
     r.add_argument("--host", default="127.0.0.1")
     r.add_argument("--port", type=int, default=8080)
@@ -74,8 +75,12 @@ def main():
             last_scan = 0
             while not cr.stop.is_set():
                 if a.discover and time.time() - last_scan > 6 * 3600:
-                    ix.enqueue(discover(a.discover, log=lambda *_: None))
+                    found = discover(a.discover, log=lambda *_: None)
+                    ix.enqueue(found)
+                    ix.enqueue(names_for(found, cr.scope))     # same servers, reached by name
                     last_scan = time.time()
+                if a.hosts_file:
+                    ix.enqueue(read_hosts_file(a.hosts_file))  # INSERT OR IGNORE: safe to repeat
                 time.sleep(300)
                 ix.compute_pagerank()
 

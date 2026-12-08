@@ -214,3 +214,36 @@ def discover(cidrs, ports=(80, 443, 8000, 8080, 8443), timeout=0.6, threads=128,
     for u in found:
         log(f"found  {u}")
     return found
+
+
+def names_for(urls, scope, log=print):
+    """Reverse-DNS (PTR) each discovered http(s)://ip[:port]/ URL; return same-port URLs by hostname
+    for names the crawler is allowed to touch. Sites served by name (virtual hosts) are only
+    visible this way."""
+    out = []
+    for u in urls:
+        o = urlparse(u)
+        try:
+            name = socket.gethostbyaddr(o.hostname)[0].rstrip(".").lower()
+        except OSError:
+            continue
+        port = f":{o.port}" if o.port else ""
+        cand = f"{o.scheme}://{name}{port}/"
+        if name != o.hostname and scope.allows(cand):
+            log(f"name   {u} -> {cand}")
+            out.append(cand)
+    return out
+
+
+def read_hosts_file(path):
+    """One hostname (or URL) per line; '#' starts a comment. Returns seed URLs."""
+    out = []
+    try:
+        with open(path) as f:
+            for line in f:
+                line = line.split("#", 1)[0].strip()
+                if line:
+                    out.append(line if "://" in line else f"http://{line}/")
+    except OSError:
+        pass
+    return out
