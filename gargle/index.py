@@ -169,9 +169,14 @@ class Index:
         return total, [dict(url=u, host=h, title=t or u, snippet=snippet(b, terms)) for u, h, t, b in rows]
 
     def stats(self):
+        now = time.time()
         with self.lock:
             n = self.db.execute("SELECT count(*) FROM pages").fetchone()[0]
             hosts = self.db.execute("SELECT host,count(*) FROM pages GROUP BY host ORDER BY 2 DESC").fetchall()
             fr = dict(self.db.execute("SELECT state,count(*) FROM frontier GROUP BY state").fetchall())
+            due = self.db.execute("SELECT count(*) FROM frontier WHERE state=0 AND due<=?", (now,)).fetchone()[0]
+        waiting = fr.get(0, 0)
         return dict(pages=n, hosts=[dict(host=h, pages=c) for h, c in hosts],
-                    queued=fr.get(0, 0), busy=fr.get(1, 0), dead=fr.get(3, 0))
+                    queued=due,                  # ready to fetch right now (the backlog)
+                    scheduled=waiting - due,     # already crawled / backing off; due later
+                    busy=fr.get(1, 0), dead=fr.get(3, 0))

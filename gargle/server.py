@@ -150,8 +150,8 @@ def make_handler(index, page_size=10, scope=None):
                 rows = "".join("<tr><td>%s</td><td>%d</td></tr>" % (html.escape(h["host"]), h["pages"])
                                for h in st["hosts"]) or "<tr><td colspan=2>Nothing indexed yet.</td></tr>"
                 return self.render("Status – Gargle", '' + logo() + ''
-                    "<h2>Crawler status</h2><p>Pages indexed: <b>%d</b> · Queued: <b>%d</b> · In progress: <b>%d</b> · Gave up: <b>%d</b></p>"
-                    "<table><tr><th>Site</th><th>Pages</th></tr>%s</table>" % (st["pages"], st["queued"], st["busy"], st["dead"], rows))
+                    "<h2>Crawler status</h2><p>Pages indexed: <b>%d</b> · To crawl now: <b>%d</b> · In progress: <b>%d</b> · Scheduled for re-crawl: <b>%d</b> · Gave up: <b>%d</b></p>"
+                    "<table><tr><th>Site</th><th>Pages</th></tr>%s</table>" % (st["pages"], st["queued"], st["busy"], st["scheduled"], st["dead"], rows))
             if u.path == "/submit":
                 return self.render("Add a site – Gargle", self.submit_form(""))
             if u.path == "/api/search":
