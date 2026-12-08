@@ -140,11 +140,14 @@ def make_handler(index, page_size=10, scope=None):
                                    + BOX.format(q=html.escape(q, quote=True))
                                    + f'<p class=m>{total} result{"s" if total != 1 else ""}</p>' + items + f"<nav>{nav}</nav>")
             if u.path == "/lucky":
+                # Not a 302: form-action 'self' blocks a form submission that redirects off-site.
+                # A 200 page with a meta refresh is an ordinary navigation, so it is allowed.
                 _, res = index.search(q, 1, 0, host)
-                self.send_response(302)
-                self.send_header("Location", res[0]["url"] if res else "/search?q=" + quote(q))
-                self.end_headers()
-                return
+                dest = res[0]["url"] if res else "/search?q=" + quote(q)
+                d = html.escape(dest, quote=True)
+                return self.send(200, '<!doctype html><meta charset=utf-8><title>Gargle</title>'
+                                 '<meta http-equiv=refresh content="0;url=%s"><p>Taking you to '
+                                 '<a href="%s">%s</a>…</p>' % (d, d, d))
             if u.path == "/status":
                 st = index.stats()
                 rows = "".join("<tr><td>%s</td><td>%d</td></tr>" % (html.escape(h["host"]), h["pages"])
